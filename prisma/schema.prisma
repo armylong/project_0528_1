@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  supplier
+  buyer
+  admin
+  auditor
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  BLACKLISTED
+}
+
+enum FileType {
+  BUSINESS_LICENSE
+  TAX_REGISTRATION
+  BANK_ACCOUNT_PROOF
+  OTHER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      UserRole @default(supplier)
+  name      String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  supplierProfile  SupplierProfile?
+  reviewRecords    ReviewRecord[]
+  ratingScores     RatingScore[]
+  blacklistRecords BlacklistRecord[]
+
+  @@map("users")
+}
+
+model SupplierProfile {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  companyName           String?
+  unifiedSocialCreditCode String? @unique
+  contactPerson         String?
+  contactPhone          String?
+  contactEmail          String?
+  address               String?
+  bankName              String?
+  bankAccount           String?
+  bankAccountName       String?
+  businessScope         String?
+  registeredCapital     String?
+  establishmentDate     DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  qualificationFiles    QualificationFile[]
+  onboardingApplication OnboardingApplication?
+  ratingScore           RatingScore?
+
+  @@map("supplier_profiles")
+}
+
+model QualificationFile {
+  id                 String   @id @default(cuid())
+  supplierProfileId  String
+  fileName           String
+  fileType           FileType
+  fileSize           Int?
+  mockFilePath       String
+  uploadedAt         DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  supplierProfile    SupplierProfile @relation(fields: [supplierProfileId], references: [id], onDelete: Cascade)
+
+  @@map("qualification_files")
+}
+
+model OnboardingApplication {
+  id                 String             @id @default(cuid())
+  supplierProfileId  String             @unique
+  status             ApplicationStatus  @default(DRAFT)
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  supplierProfile    SupplierProfile    @relation(fields: [supplierProfileId], references: [id], onDelete: Cascade)
+  reviewRecords      ReviewRecord[]
+
+  @@map("onboarding_applications")
+}
+
+model ReviewRecord {
+  id                 String   @id @default(cuid())
+  applicationId      String
+  reviewerId         String
+  status             ApplicationStatus
+  comment            String?
+  reviewedAt         DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  application        OnboardingApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reviewer           User                  @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@map("review_records")
+}
+
+model RatingScore {
+  id                 String   @id @default(cuid())
+  supplierProfileId  String   @unique
+  reviewerId         String
+  score              Int
+  comment            String?
+  ratedAt            DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  supplierProfile    SupplierProfile @relation(fields: [supplierProfileId], references: [id], onDelete: Cascade)
+  reviewer           User    @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@map("rating_scores")
+}
+
+model BlacklistRecord {
+  id                 String   @id @default(cuid())
+  unifiedSocialCreditCode String @unique
+  companyName        String?
+  reason             String
+  addedByUserId      String
+  addedAt            DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  addedBy            User     @relation(fields: [addedByUserId], references: [id], onDelete: Cascade)
+
+  @@map("blacklist_records")
+}
